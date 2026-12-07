@@ -1,26 +1,236 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper-bg: #FAF9F6;
+  --paper-surface: #F3F1EC;
+  --paper-ink: #1F1F1E;
+  --paper-muted: #6E6D68;
+  --paper-border: #E6E4DD;
+  --paper-hover: #ECE9E1;
+  --paper-highlight: rgba(234, 179, 8, 0.24);
+  --paper-selection: rgba(110, 109, 104, 0.16);
+  color-scheme: light;
+}
+
+.dark {
+  --paper-bg: #161615;
+  --paper-surface: #1F1F1E;
+  --paper-ink: #E8E6E1;
+  --paper-muted: #8E8C84;
+  --paper-border: #2C2C2A;
+  --paper-hover: #272725;
+  --paper-highlight: rgba(234, 179, 8, 0.28);
+  --paper-selection: rgba(232, 230, 225, 0.16);
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper-bg);
+  --color-surface: var(--paper-surface);
+  --color-ink: var(--paper-ink);
+  --color-muted: var(--paper-muted);
+  --color-border: var(--paper-border);
+  --color-hover: var(--paper-hover);
+  --font-sans: var(--font-sans-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif-canvas), Georgia, Cambria, "Times New Roman", serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--paper-bg);
+  color: var(--paper-ink);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+::selection {
+  background-color: var(--paper-selection);
+}
+
+/* Tactile scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--paper-border);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--paper-muted);
+}
+
+/* Tiptap Writing Canvas Styling */
+.diary-prose.ProseMirror {
+  outline: none;
+  font-family: var(--font-serif-canvas), Georgia, serif;
+  line-height: 1.8;
+  color: var(--paper-ink);
+  min-height: 45vh;
+  caret-color: var(--paper-ink);
+}
+
+.diary-prose.ProseMirror > * + * {
+  margin-top: 0.9em;
+}
+
+.diary-prose.ProseMirror h1,
+.diary-prose.ProseMirror h2,
+.diary-prose.ProseMirror h3 {
+  font-family: var(--font-serif-canvas), Georgia, serif;
+  color: var(--paper-ink);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.diary-prose.ProseMirror h1 {
+  font-size: 1.75rem;
+}
+
+.diary-prose.ProseMirror h2 {
+  font-size: 1.4rem;
+}
+
+.diary-prose.ProseMirror h3 {
+  font-size: 1.18rem;
+}
+
+.diary-prose.ProseMirror p {
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+}
+
+.diary-prose.ProseMirror blockquote {
+  border-left: 2px solid var(--paper-border);
+  padding-left: 1.15rem;
+  margin-left: 0;
+  color: var(--paper-muted);
+  font-style: italic;
+}
+
+.diary-prose.ProseMirror ul {
+  list-style-type: disc;
+  padding-left: 1.4rem;
+}
+
+.diary-prose.ProseMirror ol {
+  list-style-type: decimal;
+  padding-left: 1.4rem;
+}
+
+.diary-prose.ProseMirror li p {
+  margin-top: 0.25em;
+  margin-bottom: 0.25em;
+}
+
+.diary-prose.ProseMirror mark {
+  background-color: var(--paper-highlight);
+  color: inherit;
+  border-radius: 0.2rem;
+  padding: 0.05rem 0.2rem;
+}
+
+.diary-prose.ProseMirror hr {
+  border: none;
+  border-top: 1px solid var(--paper-border);
+  margin: 2rem 0;
+}
+
+.diary-prose.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--paper-muted);
+  opacity: 0.6;
+  pointer-events: none;
+  height: 0;
+  font-style: italic;
+}
+
+.diary-prose.ProseMirror pre {
+  overflow-x: auto;
+  border: 1px solid var(--paper-border);
+  border-radius: 0.75rem;
+  background: var(--paper-surface);
+  padding: 1rem 1.15rem;
+  color: var(--paper-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.diary-prose.ProseMirror pre code {
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+}
+
+.diary-prose.ProseMirror img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem auto;
+  border-radius: 0.75rem;
+}
+
+.diary-prose.ProseMirror img.ProseMirror-selectednode {
+  outline: 2px solid var(--paper-muted);
+  outline-offset: 3px;
+}
+
+.diary-prose.ProseMirror .hljs-comment,
+.diary-prose.ProseMirror .hljs-quote {
+  color: var(--paper-muted);
+  font-style: italic;
+}
+
+.diary-prose.ProseMirror .hljs-keyword,
+.diary-prose.ProseMirror .hljs-selector-tag,
+.diary-prose.ProseMirror .hljs-literal {
+  color: #8b5cf6;
+}
+
+.diary-prose.ProseMirror .hljs-string,
+.diary-prose.ProseMirror .hljs-attr {
+  color: #15803d;
+}
+
+.diary-prose.ProseMirror .hljs-number,
+.diary-prose.ProseMirror .hljs-built_in {
+  color: #c2410c;
+}
+
+.diary-prose.ProseMirror .hljs-title,
+.diary-prose.ProseMirror .hljs-function {
+  color: #1d4ed8;
+}
+
+.dark .diary-prose.ProseMirror .hljs-keyword,
+.dark .diary-prose.ProseMirror .hljs-selector-tag,
+.dark .diary-prose.ProseMirror .hljs-literal {
+  color: #c4b5fd;
+}
+
+.dark .diary-prose.ProseMirror .hljs-string,
+.dark .diary-prose.ProseMirror .hljs-attr {
+  color: #86efac;
+}
+
+.dark .diary-prose.ProseMirror .hljs-number,
+.dark .diary-prose.ProseMirror .hljs-built_in {
+  color: #fdba74;
+}
+
+.dark .diary-prose.ProseMirror .hljs-title,
+.dark .diary-prose.ProseMirror .hljs-function {
+  color: #93c5fd;
 }

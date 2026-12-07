@@ -16,7 +16,18 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Supabase setup
+
+Copy `.env.example` to `.env.local` and add your Supabase project URL and anon key.
+In the Supabase Dashboard SQL Editor, run `supabase/schema.sql` to create the
+diary tables and policies. Run `supabase/storage.sql` as well to configure the
+private photo bucket and its access policies.
+
+Diary entries support up to two photos (5 MB each) and syntax-highlighted code
+blocks. Use the editor's Photo control to upload images and choose a language
+before adding a code block.
+
+You can edit the app starting at `app/page.tsx`.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
