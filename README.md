@@ -24,8 +24,9 @@ diary tables and policies. Run `supabase/storage.sql` as well to configure the
 private photo bucket and its access policies.
 
 Diary entries support up to two photos (5 MB each) and syntax-highlighted code
-blocks. Use the editor's Photo control to upload images and choose a language
-before adding a code block.
+blocks. Use the Photo control or paste an image with Ctrl+V. To start a code
+block, type three backticks followed by a language name (for example, `js`),
+then press Enter.
 
 You can edit the app starting at `app/page.tsx`.
 

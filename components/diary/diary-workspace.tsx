@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { JSONContent } from "@tiptap/core";
 import {
-  CalendarDays,
   Feather,
   Maximize2,
   Minimize2,
@@ -512,17 +511,6 @@ export function DiaryWorkspace({
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>New</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsCalendarOpen(true)}
-                  title="Calendar, Streaks & Mood Insights"
-                  aria-label="Open Calendar & Mood Insights"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-transparent px-2.5 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
-                >
-                  <CalendarDays className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Insights</span>
                 </button>
 
                 <button

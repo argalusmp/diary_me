@@ -8,7 +8,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { Extension, type JSONContent } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -20,7 +20,7 @@ import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import { Plugin } from "@tiptap/pm/state";
 import { common, createLowlight } from "lowlight";
 import { AnimatePresence, motion } from "motion/react";
-import { Code2, ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Trash2 } from "lucide-react";
 import { EditorBubbleMenu } from "@/components/editor/editor-bubble-menu";
 import { MobileToolbar } from "@/components/editor/mobile-toolbar";
 import { MoodSelector } from "@/components/editor/mood-selector";
@@ -32,21 +32,6 @@ import {
 import { EMPTY_TIPTAP_DOC, type DiaryEntry, type MoodOption } from "@/types/diary";
 
 const lowlight = createLowlight(common);
-
-const CODE_LANGUAGES = [
-  { value: "javascript", label: "JavaScript" },
-  { value: "typescript", label: "TypeScript" },
-  { value: "python", label: "Python" },
-  { value: "bash", label: "Bash" },
-  { value: "json", label: "JSON" },
-  { value: "sql", label: "SQL" },
-  { value: "html", label: "HTML" },
-  { value: "css", label: "CSS" },
-  { value: "java", label: "Java" },
-  { value: "go", label: "Go" },
-  { value: "rust", label: "Rust" },
-  { value: "yaml", label: "YAML" },
-];
 
 function countImages(content: JSONContent | undefined): number {
   if (!content) return 0;
@@ -83,10 +68,46 @@ export function DiaryEditor({
   const [imageCount, setImageCount] = useState(countImages(entry.content));
   const [isUploadingImages, setIsUploadingImages] = useState(false);
   const [attachmentMessage, setAttachmentMessage] = useState("");
-  const [codeLanguage, setCodeLanguage] = useState("javascript");
 
   const titleRef = useRef<HTMLTextAreaElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const editorRef = useRef<Editor | null>(null);
+  const uploadImages = useCallback(
+    async (files: File[]) => {
+      const currentEditor = editorRef.current;
+      if (!files.length || !currentEditor) return;
+
+      const availableSlots = Math.max(
+        0,
+        MAX_IMAGES_PER_ENTRY - countImages(currentEditor.getJSON())
+      );
+      if (files.length > availableSlots) {
+        setAttachmentMessage(
+          `You can add ${availableSlots} more photo${availableSlots === 1 ? "" : "s"} to this entry.`
+        );
+        return;
+      }
+
+      setAttachmentMessage("");
+      setIsUploadingImages(true);
+      try {
+        for (const file of files) {
+          const src = await uploadDiaryImage(file, userId, entry.id);
+          if (currentEditor.isDestroyed) return;
+          currentEditor.chain().focus().setImage({ src, alt: file.name }).run();
+        }
+      } catch (error) {
+        setAttachmentMessage(
+          error instanceof Error
+            ? error.message
+            : "Could not upload the selected photo."
+        );
+      } finally {
+        setIsUploadingImages(false);
+      }
+    },
+    [entry.id, userId]
+  );
   const handleImageLimitReached = useCallback(() => {
     setAttachmentMessage(`An entry can contain at most ${MAX_IMAGES_PER_ENTRY} photos.`);
   }, []);
@@ -153,6 +174,23 @@ export function DiaryEditor({
         class: "diary-prose text-[1.075rem] sm:text-[1.125rem]",
         "aria-label": "Diary entry body",
       },
+      handlePaste: (_view, event) => {
+        const pastedImages = Array.from(event.clipboardData?.items ?? [])
+          .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+          .map((item) => item.getAsFile())
+          .filter((file): file is File => file !== null);
+
+        if (pastedImages.length === 0) return false;
+        event.preventDefault();
+        void uploadImages(pastedImages);
+        return true;
+      },
+    },
+    onCreate: ({ editor: currentEditor }) => {
+      editorRef.current = currentEditor;
+    },
+    onDestroy: () => {
+      editorRef.current = null;
     },
     onFocus: () => {
       setIsBodyFocused(true);
@@ -222,42 +260,6 @@ export function DiaryEditor({
     }
   };
 
-  const handleImageSelection = async (files: FileList | null) => {
-    if (!files || !editor) return;
-
-    const selectedFiles = Array.from(files);
-    const availableSlots = MAX_IMAGES_PER_ENTRY - countImages(editor.getJSON());
-    if (selectedFiles.length > availableSlots) {
-      setAttachmentMessage(`You can add ${availableSlots} more photo${availableSlots === 1 ? "" : "s"} to this entry.`);
-      return;
-    }
-
-    setAttachmentMessage("");
-    setIsUploadingImages(true);
-    try {
-      for (const file of selectedFiles) {
-        const src = await uploadDiaryImage(file, userId, entry.id);
-        if (editor.isDestroyed) return;
-        editor.chain().focus().setImage({ src, alt: file.name }).run();
-      }
-    } catch (error) {
-      setAttachmentMessage(
-        error instanceof Error ? error.message : "Could not upload the selected photo."
-      );
-    } finally {
-      setIsUploadingImages(false);
-    }
-  };
-
-  const insertCodeBlock = () => {
-    if (!editor) return;
-    editor
-      .chain()
-      .focus()
-      .toggleCodeBlock({ language: codeLanguage })
-      .run();
-  };
-
   const wordCount = editor?.storage.characterCount?.words?.() ?? 0;
   const charCount = editor?.storage.characterCount?.characters?.() ?? 0;
   const readingMinutes = Math.max(1, Math.ceil(wordCount / 200));
@@ -269,23 +271,85 @@ export function DiaryEditor({
           zenMode ? "pt-12 sm:pt-20" : "pt-6 sm:pt-12"
         }`}
       >
-        <AnimatePresence initial={false}>
-          {!zenMode && (
-            <motion.div
-              key="entry-meta"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.22 }}
-              className="mb-5 space-y-3 overflow-hidden"
-            >
-              <p className="text-xs font-medium tracking-wide text-muted">
-                {formatFullEntryDate(entry.created_at)}
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <AnimatePresence initial={false}>
+            {!zenMode && (
+              <motion.div
+                key="entry-meta"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.22 }}
+                className="min-w-0 flex-1 space-y-3 overflow-hidden"
+              >
+                <p className="text-xs font-medium tracking-wide text-muted">
+                  {formatFullEntryDate(entry.created_at)}
+                </p>
+                <MoodSelector value={mood} onChange={handleMoodChange} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => imageInputRef.current?.click()}
+                disabled={
+                  !editor ||
+                  isUploadingImages ||
+                  imageCount >= MAX_IMAGES_PER_ENTRY
+                }
+                aria-busy={isUploadingImages}
+                aria-label={`Add photo (${imageCount} of ${MAX_IMAGES_PER_ENTRY})`}
+                title={
+                  isUploadingImages
+                    ? "Uploading photo..."
+                    : `Add photo (${imageCount}/${MAX_IMAGES_PER_ENTRY}, max 5 MB each)`
+                }
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>
+                  {imageCount}/{MAX_IMAGES_PER_ENTRY}
+                </span>
+              </button>
+              {isImageSelected && (
+                <button
+                  type="button"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => editor?.chain().focus().deleteSelection().run()}
+                  aria-label="Remove selected photo"
+                  title="Remove selected photo"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted transition-colors hover:bg-hover hover:text-red-600"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                multiple
+                className="hidden"
+                aria-label="Choose photos"
+                onChange={(event) => {
+                  void uploadImages(Array.from(event.target.files ?? []));
+                  event.target.value = "";
+                }}
+              />
+            </div>
+            {(isUploadingImages || attachmentMessage) && (
+              <p
+                role="status"
+                className="max-w-56 text-right text-xs text-red-600 dark:text-red-400"
+              >
+                {isUploadingImages ? "Uploading photo..." : attachmentMessage}
               </p>
-              <MoodSelector value={mood} onChange={handleMoodChange} />
-            </motion.div>
-          )}
-        </AnimatePresence>
+            )}
+          </div>
+        </div>
 
         <textarea
           ref={titleRef}
@@ -295,80 +359,8 @@ export function DiaryEditor({
           onKeyDown={handleTitleKeyDown}
           placeholder="Untitled Entry"
           aria-label="Entry title"
-          className="mb-5 w-full resize-none overflow-hidden bg-transparent font-serif text-3xl font-medium leading-tight tracking-tight text-ink placeholder:text-muted/45 focus:outline-none sm:text-[2.25rem]"
+          className="mb-4 w-full resize-none overflow-hidden bg-transparent font-serif text-3xl font-medium leading-tight tracking-tight text-ink placeholder:text-muted/45 focus:outline-none sm:text-[2.25rem]"
         />
-
-        <div className="mb-5 flex flex-wrap items-center gap-2 border-y border-border/70 py-2.5">
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            multiple
-            className="hidden"
-            aria-label="Choose photos"
-            onChange={(event) => {
-              void handleImageSelection(event.target.files);
-              event.target.value = "";
-            }}
-          />
-          <button
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => imageInputRef.current?.click()}
-            disabled={!editor || isUploadingImages || imageCount >= MAX_IMAGES_PER_ENTRY}
-            aria-label={`Add photo (${imageCount} of ${MAX_IMAGES_PER_ENTRY})`}
-            title={`Add photo (${imageCount}/${MAX_IMAGES_PER_ENTRY}, max 5 MB each)`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <ImagePlus className="h-3.5 w-3.5" />
-            <span>{isUploadingImages ? "Uploading..." : `Photo ${imageCount}/${MAX_IMAGES_PER_ENTRY}`}</span>
-          </button>
-          {isImageSelected && (
-            <button
-              type="button"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => editor?.chain().focus().deleteSelection().run()}
-              aria-label="Remove selected photo"
-              title="Remove selected photo"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-red-600"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Remove photo</span>
-            </button>
-          )}
-          <span className="hidden h-5 border-l border-border sm:inline-block" />
-          <label className="sr-only" htmlFor={`code-language-${entry.id}`}>
-            Code language
-          </label>
-          <select
-            id={`code-language-${entry.id}`}
-            value={codeLanguage}
-            onChange={(event) => setCodeLanguage(event.target.value)}
-            className="h-8 rounded-lg border border-border bg-paper px-2 text-xs text-muted focus:outline-none focus:ring-1 focus:ring-ink/30"
-          >
-            {CODE_LANGUAGES.map((language) => (
-              <option key={language.value} value={language.value}>
-                {language.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={insertCodeBlock}
-            disabled={!editor}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
-            title="Insert a syntax-highlighted code block"
-          >
-            <Code2 className="h-3.5 w-3.5" />
-            <span>Code</span>
-          </button>
-          {attachmentMessage && (
-            <p role="status" className="basis-full text-xs text-red-600 dark:text-red-400">
-              {attachmentMessage}
-            </p>
-          )}
-        </div>
 
         {editor && <EditorBubbleMenu editor={editor} />}
 
